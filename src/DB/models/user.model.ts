@@ -4,6 +4,7 @@ import mongoose, { Types, HydratedDocument, Model } from "mongoose";
 import { hashSync } from "bcrypt";
 import { TokenModel } from "./token.model";
 import { PostModel } from "./post.model";
+import { CommentModel } from "./comment.model";
 import { AppError } from "../../common/utils/globalErrorHandling";
 
 import {
@@ -97,10 +98,14 @@ userSchema.post("save", function (error: any, _doc: any, next: (err?: Error) => 
   next(error);
 });
 
-
 userSchema.pre("deleteOne", { document: true, query: false }, async function () {
-  await TokenModel.deleteMany({ userId: this._id });
+  const postIds = await PostModel.find({ createdBy: this._id }).distinct("_id");
+
+  await CommentModel.deleteMany({
+    $or: [{ createdBy: this._id }, { postId: { $in: postIds } }],
+  });
   await PostModel.deleteMany({ createdBy: this._id });
+  await TokenModel.deleteMany({ userId: this._id });
   await (this.constructor as Model<IUser>).updateMany(
     {},
     { $pull: { followers: this._id, following: this._id } }

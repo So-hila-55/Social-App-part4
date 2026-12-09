@@ -1,5 +1,6 @@
 
 import mongoose, { Types, Model, HydratedDocument } from "mongoose";
+import { CommentModel } from "./comment.model";
 
 export interface IPost {
   content: string;
@@ -20,6 +21,11 @@ const postSchema = new mongoose.Schema<IPost>(
   },
   { timestamps: true }
 );
+
+
+postSchema.pre("deleteOne", { document: true, query: false }, async function () {
+  await CommentModel.deleteMany({ postId: this._id });
+});
 
 export const PostModel =
   (mongoose.models.Post as Model<IPost>) ||

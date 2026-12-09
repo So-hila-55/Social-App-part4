@@ -8,6 +8,8 @@ import { rateLimit } from "express-rate-limit";
 import { PORT } from "./config/config.service";
 import authRouter from "./modules/auth/auth.controller";
 import userRouter from "./modules/user/user.controller";
+import postRouter from "./modules/post/post.controller";
+import commentRouter from "./modules/comment/comment.controller";
 import { globalErrorHandling } from "./common/utils/globalErrorHandling";
 import { connectionDB } from "./DB/connectionDB";
 
@@ -34,6 +36,8 @@ export const bootstrap = async () => {
 
   app.use("/auth", authRouter);
   app.use("/user", userRouter);
+  app.use("/post", postRouter);
+  app.use("/comment", commentRouter);
 
   app.use("{/*demo}", (req: Request, res: Response, next: NextFunction) => {
     res.status(404).json({
