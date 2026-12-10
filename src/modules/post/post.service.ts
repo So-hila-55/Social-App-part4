@@ -28,6 +28,20 @@ class PostService {
 
     return res.status(200).json({ message: "Done", data: { page, limit, posts } });
   };
+   
+
+  getFeed = async (req: Request, res: Response) => {
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(Number(req.query.limit) || 10, 50);
+
+    const posts = await PostModel.find({ createdBy: { $in: req.user!.following } })
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .populate("createdBy", "fName lName profileImage");
+
+    return res.status(200).json({ message: "Done", data: { page, limit, posts } });
+  };
 
   getPost = async (req: Request, res: Response) => {
     const me = req.user!;

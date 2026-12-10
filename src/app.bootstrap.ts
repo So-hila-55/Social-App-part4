@@ -12,6 +12,9 @@ import postRouter from "./modules/post/post.controller";
 import commentRouter from "./modules/comment/comment.controller";
 import { globalErrorHandling } from "./common/utils/globalErrorHandling";
 import { connectionDB } from "./DB/connectionDB";
+import notificationRouter from "./modules/notification/notification.controller";
+
+
 
 const app = express();
 const port = PORT;
@@ -38,6 +41,7 @@ export const bootstrap = async () => {
   app.use("/user", userRouter);
   app.use("/post", postRouter);
   app.use("/comment", commentRouter);
+  app.use("/notification", notificationRouter);
 
   app.use("{/*demo}", (req: Request, res: Response, next: NextFunction) => {
     res.status(404).json({

@@ -5,6 +5,7 @@ import { hashSync } from "bcrypt";
 import { TokenModel } from "./token.model";
 import { PostModel } from "./post.model";
 import { CommentModel } from "./comment.model";
+import { NotificationModel } from "./notification.model";
 import { AppError } from "../../common/utils/globalErrorHandling";
 
 import {
@@ -79,7 +80,7 @@ const userSchema = new mongoose.Schema<IUser>(
   }
 );
 
-userSchema.index({ fName: "text", lName: "text" }); 
+userSchema.index({ fName: "text", lName: "text" });
 
 // ================= Hooks =================
 
@@ -91,7 +92,6 @@ userSchema.pre("save", function () {
     this.isConfirmed = false;
   }
 });
-
 
 userSchema.post("save", function (error: any, _doc: any, next: (err?: Error) => void) {
   if (error?.code === 11000) return next(new AppError("Email already exists", 409));
@@ -106,6 +106,9 @@ userSchema.pre("deleteOne", { document: true, query: false }, async function () 
   });
   await PostModel.deleteMany({ createdBy: this._id });
   await TokenModel.deleteMany({ userId: this._id });
+  await NotificationModel.deleteMany({
+    $or: [{ recipient_id: this._id }, { sender_id: this._id }],
+  });
   await (this.constructor as Model<IUser>).updateMany(
     {},
     { $pull: { followers: this._id, following: this._id } }

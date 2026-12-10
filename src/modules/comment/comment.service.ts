@@ -4,7 +4,9 @@ import type { Request, Response } from "express";
 import { CommentModel } from "../../DB/models/comment.model";
 import { PostModel } from "../../DB/models/post.model";
 import { assertCanViewPost } from "../../common/utils/postAccess";
+import { notify } from "../../common/utils/notify";
 import { AppError } from "../../common/utils/globalErrorHandling";
+import { NotificationTypeEnum,NotificationTargetEnum,} from "../../common/enum/notification.enum";
 
 class CommentService {
   createComment = async (req: Request, res: Response) => {
@@ -16,6 +18,14 @@ class CommentService {
       content: req.body.content,
       postId: post._id,
       createdBy: req.user!._id,
+    });
+
+    await notify({
+      recipient: post.createdBy,
+      sender: req.user!._id,
+      type: NotificationTypeEnum.comment,
+      target: comment._id,
+      targetModel: NotificationTargetEnum.Comment,
     });
 
     return res.status(201).json({ message: "Comment created", data: { comment } });

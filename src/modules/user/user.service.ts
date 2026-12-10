@@ -4,6 +4,13 @@ import { UserModel } from "../../DB/models/user.model";
 import { PrivacyEnum } from "../../common/enum/user.enum";
 import { AppError } from "../../common/utils/globalErrorHandling";
 import s3Service from "../../common/service/s3.service";
+import { notify } from "../../common/utils/notify";
+import { NotificationTypeEnum, NotificationTargetEnum,} from "../../common/enum/notification.enum";
+
+
+
+
+
 
 const HIDDEN = "-password -emailOtp -resetOtp";
 const PUBLIC_FIELDS = "fName lName profileImage privacy";
@@ -79,7 +86,8 @@ class UserService {
     });
   };
 
-  follow = async (req: Request, res: Response) => {
+  
+     follow = async (req: Request, res: Response) => {
     const targetId = req.params.id as string;
     const me = req.user!._id;
 
@@ -88,10 +96,21 @@ class UserService {
     const target = await UserModel.findOne({ _id: targetId, isConfirmed: true });
     if (!target) throw new AppError("User not found", 404);
 
-    await Promise.all([
+    const [, targetUpdate] = await Promise.all([
       UserModel.updateOne({ _id: me }, { $addToSet: { following: target._id } }),
       UserModel.updateOne({ _id: target._id }, { $addToSet: { followers: me } }),
     ]);
+
+    
+    if (targetUpdate.modifiedCount > 0) {
+      await notify({
+        recipient: target._id,
+        sender: me,
+        type: NotificationTypeEnum.follow,
+        target: me,
+        targetModel: NotificationTargetEnum.User,
+      });
+    }
 
     return res.status(200).json({ message: "Followed" });
   };
