@@ -13,6 +13,9 @@ import commentRouter from "./modules/comment/comment.controller";
 import { globalErrorHandling } from "./common/utils/globalErrorHandling";
 import { connectionDB } from "./DB/connectionDB";
 import notificationRouter from "./modules/notification/notification.controller";
+import { createHandler } from "graphql-http/lib/use/express";
+import { schema_gql } from "./modules/graphql/graphql.fields";
+import type { GqlContext } from "./modules/graphql/graphql.context";
 
 
 
@@ -37,11 +40,20 @@ export const bootstrap = async () => {
     res.status(200).json({ message: "hello on my app" });
   });
 
-  app.use("/auth", authRouter);
+    app.use("/auth", authRouter);
   app.use("/user", userRouter);
   app.use("/post", postRouter);
   app.use("/comment", commentRouter);
   app.use("/notification", notificationRouter);
+  app.all(
+    "/graphql",
+    createHandler({
+      schema: schema_gql,
+      context: (req): GqlContext => ({
+        authorization: req.raw.headers.authorization,
+      }),
+    })
+  );
 
   app.use("{/*demo}", (req: Request, res: Response, next: NextFunction) => {
     res.status(404).json({

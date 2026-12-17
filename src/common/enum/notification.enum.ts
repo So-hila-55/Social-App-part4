@@ -3,6 +3,7 @@
 export enum NotificationTypeEnum {
   follow = "follow",
   comment = "comment",
+  reply = "reply",
 }
 
 export enum NotificationTargetEnum {

@@ -6,24 +6,40 @@ import { PostModel } from "../../DB/models/post.model";
 import { assertCanViewPost } from "../../common/utils/postAccess";
 import { notify } from "../../common/utils/notify";
 import { AppError } from "../../common/utils/globalErrorHandling";
-import { NotificationTypeEnum,NotificationTargetEnum,} from "../../common/enum/notification.enum";
+import {
+  NotificationTypeEnum,
+  NotificationTargetEnum,
+} from "../../common/enum/notification.enum";
 
 class CommentService {
+
   createComment = async (req: Request, res: Response) => {
+    const me = req.user!._id;
+    const { content, parentId } = req.body;
+
     const post = await PostModel.findById(req.params.postId as string);
     if (!post) throw new AppError("Post not found", 404);
     await assertCanViewPost(post, req.user!);
 
+    let parent = null;
+    if (parentId) {
+      parent = await CommentModel.findOne({ _id: parentId, postId: post._id });
+      if (!parent) throw new AppError("Parent comment not found", 404);
+      if (parent.parentId) throw new AppError("You can only reply to a main comment", 400);
+    }
+
     const comment = await CommentModel.create({
-      content: req.body.content,
+      content,
       postId: post._id,
-      createdBy: req.user!._id,
+      parentId: parent ? parent._id : null,
+      createdBy: me,
     });
 
+    
     await notify({
-      recipient: post.createdBy,
-      sender: req.user!._id,
-      type: NotificationTypeEnum.comment,
+      recipient: parent ? parent.createdBy : post.createdBy,
+      sender: me,
+      type: parent ? NotificationTypeEnum.reply : NotificationTypeEnum.comment,
       target: comment._id,
       targetModel: NotificationTargetEnum.Comment,
     });
@@ -39,10 +55,28 @@ class CommentService {
     const page = Math.max(Number(req.query.page) || 1, 1);
     const limit = Math.min(Number(req.query.limit) || 10, 50);
 
-    const comments = await CommentModel.find({ postId: post._id })
+    const mains = await CommentModel.find({ postId: post._id, parentId: null })
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
-      .limit(limit);
+      .limit(limit)
+      .lean();
+
+    const replies = await CommentModel.find({
+      parentId: { $in: mains.map((c) => c._id) },
+    })
+      .sort({ createdAt: 1 })
+      .lean();
+
+    const repliesByParent = new Map<string, typeof replies>();
+    for (const reply of replies) {
+      const key = String(reply.parentId);
+      repliesByParent.set(key, [...(repliesByParent.get(key) ?? []), reply]);
+    }
+
+    const comments = mains.map((c) => ({
+      ...c,
+      replies: repliesByParent.get(String(c._id)) ?? [],
+    }));
 
     return res.status(200).json({ message: "Done", data: { page, limit, comments } });
   };
@@ -55,8 +89,11 @@ class CommentService {
     if (!post) throw new AppError("Post not found", 404);
     await assertCanViewPost(post, req.user!);
 
-    return res.status(200).json({ message: "Done", data: { comment } });
+    const replies = await CommentModel.find({ parentId: comment._id }).sort({ createdAt: 1 });
+
+    return res.status(200).json({ message: "Done", data: { comment, replies } });
   };
+
 
   updateComment = async (req: Request, res: Response) => {
     const comment = await CommentModel.findById(req.params.commentId as string);
@@ -72,6 +109,7 @@ class CommentService {
     return res.status(200).json({ message: "Comment updated", data: { comment } });
   };
 
+ 
   deleteComment = async (req: Request, res: Response) => {
     const comment = await CommentModel.findById(req.params.commentId as string);
     if (!comment) throw new AppError("Comment not found", 404);

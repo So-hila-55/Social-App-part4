@@ -1,4 +1,5 @@
 
+
 import * as z from "zod";
 import { isValidObjectId } from "mongoose";
 
@@ -7,7 +8,7 @@ const content = z.string().trim().min(1).max(2000);
 
 export const createCommentSchema = {
   params: z.strictObject({ postId: objectId }),
-  body: z.strictObject({ content }),
+  body: z.strictObject({ content, parentId: objectId.optional() }),
 };
 
 export const postCommentsSchema = {

@@ -1,6 +1,6 @@
 
 import mongoose, { Types, Model, HydratedDocument } from "mongoose";
-import { CommentModel } from "./comment.model";
+import { deleteCommentsCascade } from "./comment.model";
 
 export interface IPost {
   content: string;
@@ -24,7 +24,7 @@ const postSchema = new mongoose.Schema<IPost>(
 
 
 postSchema.pre("deleteOne", { document: true, query: false }, async function () {
-  await CommentModel.deleteMany({ postId: this._id });
+  await deleteCommentsCascade({ postId: this._id });
 });
 
 export const PostModel =

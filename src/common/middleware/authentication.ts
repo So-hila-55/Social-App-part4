@@ -43,3 +43,26 @@ export const authentication = async (
   req.jti = decoded.jti;
   next();
 };
+
+export const authentication_gql = async (authorization?: string) => {
+  const [prefix, token] = authorization?.split(" ") ?? [];
+  if (prefix !== "Bearer" || !token) {
+    throw new AppError("Token is required", 401);
+  }
+
+  let decoded;
+  try {
+    decoded = verifyAccessToken(token);
+  } catch {
+    throw new AppError("Invalid or expired token", 401);
+  }
+
+ 
+  const stored = await TokenModel.findOne({ jti: decoded.jti });
+  if (!stored) throw new AppError("Token revoked, please login again", 401);
+
+  const user = await UserModel.findById(decoded.sub);
+  if (!user) throw new AppError("User not found", 401);
+
+  return user;
+};
